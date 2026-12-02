@@ -1,3 +1,5 @@
+. scripts/extension-source.sh
+
 # Function to copy the extensions and headers to the build.
 install_extension_artifacts() {
   extension=$1
@@ -23,6 +25,9 @@ install_extension_artifacts() {
 package_extension() {
   extension=$1
   install_extension_artifacts "$extension"
+  if [ "${ASAN:-}" = asan ]; then
+    rm -f "${INSTALL_ROOT:?}/etc/php/$PHP_VERSION"/*/conf.d/*-"$extension".ini
+  fi
 }
 
 # Function to enable the extensions in all SAPI.
@@ -40,7 +45,7 @@ enable_extension() {
 
 # Function to check if a custom extension should only be packaged.
 is_optional_extension() {
-  grep -qx "$1" config/optional-extensions
+  [ "${ASAN:-}" = asan ] || grep -qx "$1" config/optional-extensions
 }
 
 # Function to install a custom extension from a config entry.
@@ -111,6 +116,7 @@ setup_custom_extensions() {
   while read -r extension_config; do
     extension_name="$(cut -d ' ' -f 2 <<<"$extension_config")"
     extension_name="${extension_name%-*}"
+    asan_excludes_extension "$extension_name" && continue
     if [ "${#requested_extensions[@]}" -gt 0 ] && [[ " ${requested_extensions[*]} " != *" $extension_name "* ]]; then
       continue
     fi
@@ -130,6 +136,7 @@ enable_custom_extensions() {
     extension=$(echo "$extension_config" | cut -d ' ' -f 2)
     extension="${extension%-*}"
 
+    asan_excludes_extension "$extension" && continue
     if is_optional_extension "$extension"; then
       package_extension "$extension"
     else

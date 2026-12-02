@@ -18,6 +18,7 @@ esac
 . scripts/patch-extensions.sh
 
 . scripts/extension-source.sh
+asan_excludes_extension "$extension" && exit 0
 
 download_git_archive() {
   local archive_url encoded_tag output

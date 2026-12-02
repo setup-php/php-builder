@@ -179,6 +179,7 @@ cache_dependencies() {
 
 cache_visit() {
   local name=$1 dependency
+  asan_excludes_extension "$name" && return 0
   case "${cache_states[$name]:-}" in
     done) return 0 ;;
     visiting) echo "Extension dependency cycle at $name" >&2; return 1 ;;
@@ -415,6 +416,7 @@ cache_main() (
   cache_arch=$(dpkg --print-architecture)
   case "$cache_arch" in amd64) ;; arm64) arch_suffix=_arm64 ;; *) echo 'Unsupported architecture' >&2; exit 1 ;; esac
   [ "$BUILD" != zts ] || suffix=-zts
+  [ "${ASAN:-}" != asan ] || suffix="${suffix}-asan"
   asset="php_$PHP_VERSION$suffix-extensions-cache+$cache_platform$arch_suffix.tar.zst"
   cache_context > "$cache_work/context.json"
   cache_ext_dir=$("$cache_php_config" --extension-dir)
@@ -436,6 +438,11 @@ cache_main() (
       || { echo 'Targeted refresh requires an existing extension cache' >&2; exit 1; }
     # Preserve the rest of the cache, including metadata used by dependent modules.
     cp -a "$cache_work/restored/extensions" "$cache_work/fresh/"
+    if [ "${ASAN:-}" = asan ]; then
+      for name in "${asan_excluded_extensions[@]}"; do
+        rm -rf "${cache_work:?}/fresh/extensions/$name"
+      done
+    fi
   fi
   for name in "${cache_order[@]}"; do cache_build_extension "$name"; done
   cache_archive "$cache_work/fresh" "$output/$asset"

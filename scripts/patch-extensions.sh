@@ -73,6 +73,10 @@ patch_sqlsrv_stream_error() {
 
 # Function to patch sqlsrv source.
 patch_sqlsrv() {
+  # Backport microsoft/msphpsql#1659 for older driver releases.
+  if [ "${ASAN:-}" = asan ]; then
+    export CXXFLAGS="${CXXFLAGS:-} -fvisibility=hidden"
+  fi
   if [ -d source/sqlsrv ]; then
     cd source/sqlsrv || exit 1
     cp -rf ../shared ./
@@ -99,6 +103,9 @@ patch_swoole() {
 
 # Function to patch pdo_sqlsrv source.
 patch_pdo_sqlsrv() {
+  if [ "${ASAN:-}" = asan ]; then
+    export CXXFLAGS="${CXXFLAGS:-} -fvisibility=hidden"
+  fi
   if [ -d source/pdo_sqlsrv ]; then
     cd source/pdo_sqlsrv || exit 1
     cp -rf ../shared ./
@@ -119,6 +126,11 @@ patch_flock_compat_header() {
 
 # Function to patch xdebug source.
 patch_xdebug() {
+  if [ "${ASAN:-}" = asan ]; then
+    # Zend extensions share two ABI symbols. Keep Xdebug's ASAN indicators local.
+    printf '%s\n' '{ local: __odr_asan.zend_extension_entry; __odr_asan.extension_version_info; };' > xdebug-asan.map
+    export LDFLAGS="${LDFLAGS:-} -Wl,--version-script=$PWD/xdebug-asan.map"
+  fi
   patch_flock_compat_header src/lib/usefulstuff.c
   [[ "$PHP_VERSION" = "8.5" || "$PHP_VERSION" = "8.6" || "$PHP_VERSION" = "8.7" ]] && sed -i 's/80600/80700/g' config.m4
   [[ "$PHP_VERSION" = "8.7" ]] && sed -i 's/80700/80800/g' config.m4
@@ -161,6 +173,10 @@ patch_amqp() {
       sed -i "s/INI_INT(/zend_ini_long_literal(/g" "$file"
       sed -i "s/INI_STR(/zend_ini_string_literal(/g" "$file"
     done
+  fi
+  if [[ "$PHP_VERSION" = "8.7" ]]; then
+    # PHP 8.7 arginfo uses 0 for return-by-value after removing this macro.
+    sed -i 's/ZEND_RETURN_VALUE/0/g' amqp_*.c
   fi
 }
 
@@ -252,8 +268,16 @@ patch_grpc() {
   fi
 }
 
+# PHP 8.7 moved the default socket timeout from file globals to core globals.
+patch_default_socket_timeout() {
+  if [[ "$PHP_VERSION" = "8.7" ]] && grep -q 'zend_long default_socket_timeout;' "$(php-config --include-dir)/main/php_globals.h"; then
+    sed -i 's/FG(default_socket_timeout)/PG(default_socket_timeout)/g' "$1"
+  fi
+}
+
 # Function to patch ssh2 source.
 patch_ssh2() {
+  patch_default_socket_timeout ssh2.c
   # libssh2 1.9/1.10 lack channel signals, which ssh2 already guards with
   # PHP_SSH2_CHANNEL_SIGNAL. ssh2 1.6.0 incorrectly made this probe fatal.
   sed -i '/AC_MSG_ERROR(\[libssh2_channel_signal_ex not found;/d' config.m4
@@ -472,6 +496,7 @@ patch_imap() {
     sed -i 's/INI_STR(/zend_ini_string_literal(/g' php_imap.c
     patch_xt_offsetof_tree .
   fi
+  patch_default_socket_timeout php_imap.c
 }
 
 # Function to patch memcache source.
@@ -598,6 +623,8 @@ patch_yaml() {
   if [[ "$PHP_VERSION" = "8.7" ]]; then
     # php/php-src#23996 changed the third parameter from a callable name to an error string.
     sed -i 's/zend_is_callable(entry, 0, &name)/zend_is_callable_ex(entry, NULL, 0, \&name, NULL, NULL)/g' yaml.c
+    # PHP 8.7 arginfo uses 0 for return-by-value after removing this macro.
+    sed -i 's/ZEND_RETURN_VALUE/0/g' yaml.c
   fi
 }
 

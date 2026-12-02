@@ -8,9 +8,17 @@ done < config/extensions/"$PHP_VERSION"
 
 ext_dir="$(php-config --extension-dir)"
 
+. scripts/extension-source.sh
+[[ "$ext_dir" != *-asan ]] || ASAN=asan
+
 for extension in "${extensions[@]}"; do
-  if grep -qx "$extension" config/optional-extensions; then
+  asan_excludes_extension "$extension" && continue
+  if [ "${ASAN:-}" = asan ] || grep -qx "$extension" config/optional-extensions; then
     test -f "$ext_dir/$extension.so"
+    if [ "${ASAN:-}" = asan ] && compgen -G "/etc/php/$PHP_VERSION/*/conf.d/*-$extension.ini" >/dev/null; then
+      echo "$extension is enabled by default in the ASAN package" >&2
+      exit 1
+    fi
     continue
   fi
 

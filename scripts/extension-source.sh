@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 
+asan_excluded_extensions=(grpc phalcon)
+
+asan_excludes_extension() {
+  [[ ${ASAN:-} = asan && " ${asan_excluded_extensions[*]} " = *" $1 "* ]]
+}
+
 get_latest_git_tag() {
   local repo_url="$1"
   local repo_slug repo_owner repo_name latest_tag graph_query
