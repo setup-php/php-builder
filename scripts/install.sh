@@ -84,7 +84,11 @@ install_packages() {
   packages=("$@")
   apt_mgr='apt-get'
   command -v apt-fast >/dev/null && apt_mgr='apt-fast'
+  # Since apt 2.5.2, installing a package also upgrades the installed
+  # packages built from the same source. For example, libmysqlclient21
+  # upgrades mysql-server-8.0. Do not upgrade such unrelated packages.
   apt_install="sudo $debconf_fix $apt_mgr install -y --no-install-recommends"
+  [ "$runner" = local ] && apt_install+=" -o APT::Get::Upgrade-By-Source-Package=false"
   $apt_install "${packages[@]}" || (update_lists && fix_broken_packages && $apt_install "${packages[@]}")
 }
 
@@ -102,7 +106,7 @@ add_prerequisites() {
 
 add_pear() {
   if ! [ -e /usr/bin/pear ]; then
-    sudo curl -o /tmp/pear.phar -sL https://raw.githubusercontent.com/pear/pearweb_phars/master/install-pear-nozlib.phar
+    sudo curl -o /tmp/pear.phar -sL --retry 3 --retry-delay 1 --retry-all-errors https://raw.githubusercontent.com/pear/pearweb_phars/master/install-pear-nozlib.phar
     sudo_php_env php /tmp/pear.phar && sudo rm -f /tmp/pear.phar
     to_wait=()
     for script in pear pecl; do
