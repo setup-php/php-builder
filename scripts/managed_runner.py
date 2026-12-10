@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from managed_profiles import PROFILES, TARGET, identify, labels, validate
+from managed_profiles import NAMESPACE_SHAPES, PROFILES, TARGET, identify, labels, validate
 from runner_pool import child_environment, download_runner, start_runner, stop
 
 # Avoid keeping an unused VM when another runner wins the queued job.
@@ -17,10 +17,11 @@ ACCEPT_SECONDS = 10 * 60
 MAX_SECONDS = 340 * 60
 
 
-def validate_namespace_shape(cpu_count, memory_bytes):
+def validate_namespace_shape(arch, cpu_count, memory_bytes):
+    expected_cpus, memory_gb = NAMESPACE_SHAPES[arch]
     # MemTotal excludes the kernel's reserved memory.
-    if cpu_count != 4 or not 7_000_000_000 <= memory_bytes <= 8 * 1024 ** 3:
-        raise ValueError('Expected a Namespace 4-vCPU/8-GB Linux host')
+    if cpu_count != expected_cpus or not (memory_gb - 1) * 1_000_000_000 <= memory_bytes <= memory_gb * 1024 ** 3:
+        raise ValueError(f'Expected a Namespace {expected_cpus}-vCPU/{memory_gb}-GB Linux host')
 
 
 def serve_job(directory, env, log, accept_seconds=ACCEPT_SECONDS, max_seconds=MAX_SECONDS):
@@ -84,7 +85,7 @@ def serve():
     validate(key, system, platform.machine(), version)
     memory = int(re.search(r'^MemTotal:\s+(\d+) kB$', Path('/proc/meminfo').read_text(), re.M)[1]) * 1024
     if profile['provider'] == 'namespace':
-        validate_namespace_shape(os.cpu_count(), memory)
+        validate_namespace_shape(profile['arch'], os.cpu_count(), memory)
     print(f'Host verified: Ubuntu {version}, {platform.machine()}, '
           f'{os.cpu_count()} vCPUs, {memory} bytes RAM.', flush=True)
     env = child_environment(os.environ)

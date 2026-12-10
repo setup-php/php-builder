@@ -190,7 +190,11 @@ class ManagedPoolTests(unittest.TestCase):
         self.assertEqual(collections.Counter(PROFILES[key]['arch'] for key in planned), {'x64': 70, 'arm64': 70})
         self.assertEqual(PROFILES['blacksmith-u24-arm64']['image'], 'blacksmith-4vcpu-ubuntu-2404-arm')
         self.assertEqual(PROFILES['blacksmith-u22-x64']['image'], 'blacksmith-2vcpu-ubuntu-2204')
-        self.assertTrue(all(PROFILES[key]['image'].endswith('-4x8') for key in planned if key.startswith('namespace-')))
+        for version in ('22.04', '24.04'):
+            self.assertEqual(PROFILES[f'namespace-u{version[:2]}-x64']['image'],
+                             f'nscloud-ubuntu-{version}-amd64-4x8')
+            self.assertEqual(PROFILES[f'namespace-u{version[:2]}-arm64']['image'],
+                             f'nscloud-ubuntu-{version}-arm64-8x32')
 
     def test_busy_hosts_use_capacity_and_idle_hosts_cover_one_job(self):
         key = 'namespace-u24-x64'
@@ -221,11 +225,18 @@ class ManagedPoolTests(unittest.TestCase):
         self.assertEqual(sum(covered.values()), 80)
         self.assertTrue(all(identify(value) == 'namespace-u24-x64' for value in protected))
 
-    def test_minimum_namespace_shape_is_enforced(self):
-        validate_namespace_shape(4, 7_900_000_000)
-        for cpu, memory in [(2, 4_000_000_000), (4, 4_000_000_000), (2, 8_000_000_000)]:
-            with self.assertRaises(ValueError):
-                validate_namespace_shape(cpu, memory)
+    def test_namespace_shape_is_enforced_for_each_architecture(self):
+        for arch, cpus, memory_gb in [('x64', 4, 8), ('arm64', 8, 32)]:
+            with self.subTest(arch=arch):
+                minimum_memory = (memory_gb - 1) * 1_000_000_000
+                maximum_memory = memory_gb * 1024 ** 3
+                for memory in (minimum_memory, maximum_memory - 200_000_000, maximum_memory):
+                    validate_namespace_shape(arch, cpus, memory)
+                for cpu, memory in [(cpus // 2, maximum_memory), (cpus * 2, maximum_memory),
+                                    (cpus, minimum_memory - 1), (cpus, maximum_memory + 1),
+                                    (cpus, maximum_memory // 2)]:
+                    with self.subTest(cpu=cpu, memory=memory), self.assertRaises(ValueError):
+                        validate_namespace_shape(arch, cpu, memory)
 
 
 if __name__ == '__main__':

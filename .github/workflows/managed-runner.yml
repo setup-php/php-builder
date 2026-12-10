@@ -31,9 +31,9 @@ on:
           - blacksmith-4vcpu-ubuntu-2404
           - blacksmith-4vcpu-ubuntu-2404-arm
           - nscloud-ubuntu-22.04-amd64-4x8
-          - nscloud-ubuntu-22.04-arm64-4x8
+          - nscloud-ubuntu-22.04-arm64-8x32
           - nscloud-ubuntu-24.04-amd64-4x8
-          - nscloud-ubuntu-24.04-arm64-4x8
+          - nscloud-ubuntu-24.04-arm64-8x32
           - ubuntu-22.04
           - ubuntu-22.04-arm
           - ubuntu-24.04
@@ -45,11 +45,15 @@ permissions:
 jobs:
   validate:
     if: github.event_name == 'push'
-    runs-on: nscloud-ubuntu-24.04-${{ matrix.arch }}-4x8
+    runs-on: nscloud-ubuntu-24.04-${{ matrix.arch }}-${{ matrix.shape }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            shape: 4x8
+          - arch: arm64
+            shape: 8x32
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

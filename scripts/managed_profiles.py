@@ -7,6 +7,7 @@ TARGET = 'shivammathur/php-builder'
 HOST = 'setup-php/php-builder'
 BRANCH = 'feature/php-build-runner-pool'
 LIMITS = {'namespace': 40, 'github': 60, 'blacksmith': 40}
+NAMESPACE_SHAPES = {'x64': (4, 8), 'arm64': (8, 32)}
 PROFILES = {}
 for provider in LIMITS:
     for version in ('22.04', '24.04'):
@@ -16,7 +17,8 @@ for provider in LIMITS:
             aliases = [label]
             image = label
             if provider == 'namespace':
-                image = f'nscloud-ubuntu-{version}-{ns_arch}-4x8'
+                cpus, memory_gb = NAMESPACE_SHAPES[arch]
+                image = f'nscloud-ubuntu-{version}-{ns_arch}-{cpus}x{memory_gb}'
             elif provider == 'blacksmith':
                 cores = 4 if version == '24.04' else 2
                 image = f'blacksmith-{cores}vcpu-{label.replace(".", "")}'
