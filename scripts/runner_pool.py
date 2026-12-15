@@ -16,8 +16,6 @@ import urllib.request
 import zipfile
 
 VERSION = '2.339.0'
-PROVIDERS = {'github': 'ubuntu-24.04', 'namespace': 'nscloud-ubuntu-24.04-amd64-16x32',
-             'blacksmith': 'blacksmith-2vcpu-ubuntu-2404'}
 ARCHES = {
     'x64': ('ubuntu-24.04', 'f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599'),
     'arm64': ('ubuntu-24.04-arm', 'e129f0ffb318df105d5bfe077981e1e064fda500be5e9f115574f490d0e21429'),
@@ -99,18 +97,28 @@ def validate_host(host_platform, arch, system, machine, version):
         raise ValueError('Host does not match the advertised runner label')
 
 
+def host_image(provider, host_platform, arch):
+    native = host_spec(host_platform, arch)['image']
+    if provider == 'github':
+        return native
+    if provider == 'namespace' and host_platform == 'ubuntu-24.04':
+        cpu = 'amd64' if arch == 'x64' else 'arm64'
+        return f'nscloud-ubuntu-24.04-{cpu}-16x32'
+    if provider == 'blacksmith' and host_platform in ('ubuntu-22.04', 'ubuntu-24.04', 'ubuntu-26.04'):
+        version = UBUNTU_VERSIONS[host_platform].replace('.', '')
+        suffix = '-arm' if arch == 'arm64' else ''
+        return f'blacksmith-4vcpu-ubuntu-{version}{suffix}'
+    raise ValueError('Unsupported provider or host platform')
+
+
 def matrix(pool, x64, arm64, host_platform='linux', provider='github'):
     if not re.fullmatch(r'runner-pool-[a-z0-9-]{1,60}', pool):
         raise ValueError('Invalid pool environment')
-    if provider not in PROVIDERS:
-        raise ValueError('Unsupported runner provider')
-    if provider != 'github' and (host_platform != 'ubuntu-24.04' or int(arm64)):
-        raise ValueError('Managed provider hosts require Ubuntu 24.04 x64')
     counts = [int(x64), int(arm64)]
     if any(n < 0 or n > 30 for n in counts) or not 1 <= sum(counts) <= 30:
         raise ValueError('Select 1 to 30 runners in total')
     return {'include': [
-        {'arch': arch, 'os': host_spec(host_platform, arch)['image'] if provider == 'github' else PROVIDERS[provider],
+        {'arch': arch, 'os': host_image(provider, host_platform, arch),
          'platform': host_platform,
          'slot': str(slot), 'secret': f'RUNNER_JIT_{arch.upper()}_{slot}'}
         for arch, count in zip(ARCHES, counts) for slot in range(1, count + 1)

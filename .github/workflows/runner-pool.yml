@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ${{ inputs.provider == 'blacksmith' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -14,6 +14,7 @@ jobs:
     - name: Use default Ubuntu archive servers
       shell: bash
       run: bash scripts/ubuntu-mirrors.sh
+    - run: python3 -m unittest discover -s scripts -p test_runner_images.py
     - id: matrix
       if: github.event_name == 'workflow_dispatch'
       env:
@@ -98,7 +99,7 @@ jobs:
         - macos-26-arm
         - windows-2022
       provider:
-        description: Provider for Ubuntu 24.04 x64 hosts
+        description: Provider for native Ubuntu hosts
         type: choice
         options:
         - github
