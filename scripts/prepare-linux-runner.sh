@@ -2,6 +2,25 @@
 # Keep the job's nginx service separate from a provider's Actions proxy.
 set -euo pipefail
 [[ $(uname -s) = Linux ]] || exit 0
+# Some minimal Ubuntu images lack phpize tools and PHP runtime libraries.
+# Prepare these before registering the runner, even on hosts without a proxy.
+if [[ -r /etc/os-release && ! -x /usr/bin/shtool ]]; then
+  # shellcheck source=/dev/null
+  . /etc/os-release
+  if [[ ${ID:-} = ubuntu ]]; then
+    privilege=()
+    [[ $EUID = 0 ]] || privilege=(sudo)
+    apt=("${privilege[@]}" env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+         apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120)
+    "${apt[@]}" update
+    "${apt[@]}" install -y --no-install-recommends --no-upgrade \
+      autoconf build-essential libtool pkg-config shtool uuid-dev \
+      libaspell-dev libenchant-2-dev libqdbm-dev libsnmp-dev libtidy-dev libzip-dev \
+      firebird-dev freetds-dev apache2 nginx
+    test -x /usr/bin/shtool
+  fi
+fi
+
 [[ -e /etc/nginx/sites-enabled/github-actions-proxy ]] || exit 0
 if [[ $EUID != 0 ]]; then
   exec sudo bash "$0"
