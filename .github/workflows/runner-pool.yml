@@ -1,0 +1,111 @@
+name: Temporary runner pool
+run-name: Runner pool ${{ inputs.pool || 'validation' }}
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ${{ inputs.provider == 'blacksmith' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Use default Ubuntu archive servers
+      shell: bash
+      run: bash scripts/ubuntu-mirrors.sh
+    - id: matrix
+      if: github.event_name == 'workflow_dispatch'
+      env:
+        POOL: ${{ inputs.pool }}
+        X64_COUNT: ${{ inputs.x64-count }}
+        ARM64_COUNT: ${{ inputs.arm64-count }}
+        POOL_PLATFORM: ${{ inputs.platform }}
+        POOL_PROVIDER: ${{ inputs.provider }}
+      run: python3 scripts/runner_pool.py matrix
+  runner:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    name: Runner ${{ matrix.arch }}-${{ matrix.slot }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    environment: ${{ inputs.pool }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Use default Ubuntu archive servers
+      shell: bash
+      run: bash scripts/ubuntu-mirrors.sh
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+    - name: Prepare Linux service isolation
+      if: runner.os == 'Linux'
+      shell: bash
+      run: bash scripts/prepare-linux-runner.sh
+    - name: Prepare standalone Python supervisor
+      if: matrix.platform != 'linux'
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.13'
+    - name: Serve one job with a temporary runner
+      env:
+        RUNNER_JIT_CONFIG: ${{ secrets[matrix.secret] }}
+        POOL_ARCH: ${{ matrix.arch }}
+        POOL_SLOT: ${{ matrix.slot }}
+        POOL_PLATFORM: ${{ matrix.platform }}
+        POOL_ACCEPT_SECONDS: ${{ inputs.accept-seconds }}
+      run: python scripts/runner_pool.py serve
+'on':
+  push:
+    branches:
+    - feature/managed-release-runners
+    paths:
+    - .github/workflows/runner-pool.yml
+    - scripts/runner_pool.py
+  workflow_dispatch:
+    inputs:
+      pool:
+        description: Prepared environment containing temporary registration secrets
+        required: true
+        type: string
+      x64-count:
+        description: x64 runners (Linux, Windows 2022, or macOS 15 Intel)
+        default: '1'
+        type: string
+      arm64-count:
+        description: ARM64 runners
+        default: '1'
+        type: string
+      platform:
+        description: Host operating system (must match target job labels)
+        default: linux
+        type: choice
+        options:
+        - linux
+        - ubuntu-22.04
+        - ubuntu-24.04
+        - ubuntu-26.04
+        - ubuntu-latest
+        - macos-14
+        - macos-15
+        - macos-26
+        - macos-15-arm64
+        - macos-26-arm
+        - windows-2022
+      provider:
+        description: Provider for Ubuntu 24.04 x64 hosts
+        type: choice
+        options:
+        - github
+        - namespace
+        - blacksmith
+        default: github
+      accept-seconds:
+        description: Retire an unused host after this many seconds
+        type: string
+        default: '900'
