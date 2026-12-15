@@ -103,7 +103,7 @@ def host_image(provider, host_platform, arch):
         return native
     if provider == 'namespace' and host_platform == 'ubuntu-24.04':
         cpu = 'amd64' if arch == 'x64' else 'arm64'
-        return f'nscloud-ubuntu-24.04-{cpu}-16x32'
+        return f'nscloud-ubuntu-24.04-{cpu}-8x16'
     if provider == 'blacksmith' and host_platform in ('ubuntu-22.04', 'ubuntu-24.04', 'ubuntu-26.04'):
         version = UBUNTU_VERSIONS[host_platform].replace('.', '')
         suffix = '-arm' if arch == 'arm64' else ''

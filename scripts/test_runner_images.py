@@ -11,7 +11,7 @@ class RunnerImages(unittest.TestCase):
 
     def test_namespace_shapes(self):
         jobs = matrix('runner-pool-test', 1, 1, 'ubuntu-24.04', 'namespace')['include']
-        self.assertEqual([j['os'] for j in jobs], [f'nscloud-ubuntu-24.04-{cpu}-16x32' for cpu in ('amd64', 'arm64')])
+        self.assertEqual([j['os'] for j in jobs], [f'nscloud-ubuntu-24.04-{cpu}-8x16' for cpu in ('amd64', 'arm64')])
 
     def test_no_cross_platform_fallback(self):
         with self.assertRaises(ValueError):
