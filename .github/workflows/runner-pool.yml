@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ${{ inputs.provider == 'blacksmith' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ${{ (inputs.provider == 'blacksmith' || (inputs.provider == 'namespace' && inputs.platform == 'windows-2022')) && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -39,8 +39,18 @@ jobs:
       with:
         persist-credentials: false
     - name: Use default Ubuntu archive servers
+      if: runner.os == 'Linux'
       shell: bash
       run: bash scripts/ubuntu-mirrors.sh
+    - name: Verify Namespace Windows hardware
+      if: runner.os == 'Windows' && inputs.provider == 'namespace'
+      shell: pwsh
+      run: |
+        $machine = Get-CimInstance Win32_ComputerSystem
+        $cpus = $machine.NumberOfLogicalProcessors
+        $ram = [math]::Round($machine.TotalPhysicalMemory / 1GB, 2)
+        Write-Host "Windows Server $([Environment]::OSVersion.Version), $cpus vCPU, $ram GiB"
+        if ($cpus -ne 8 -or $ram -lt 14) { throw 'Unexpected Namespace machine size' }
     - name: Prepare Linux service isolation
       if: runner.os == 'Linux'
       shell: bash
@@ -95,7 +105,7 @@ jobs:
         - macos-26-arm
         - windows-2022
       provider:
-        description: Provider for native Ubuntu hosts
+        description: Provider for native Ubuntu or Windows Server 2022 hosts
         type: choice
         options:
         - github

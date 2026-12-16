@@ -74,7 +74,7 @@ def runner_labels(host_platform, arch, label_suffix=''):
     if host_platform == 'windows-2022':
         if label_suffix not in ('', 'sf'):
             raise ValueError('Unsupported Windows label suffix')
-        return ['self-hosted', 'Windows', 'X64', spec['label']]
+        return ['self-hosted', 'Windows', 'X64', spec['label'] if label_suffix else host_platform]
     if label_suffix and (label_suffix != 'sf' or host_platform not in ('ubuntu-22.04', 'ubuntu-24.04', 'ubuntu-26.04')):
         raise ValueError('The sf label suffix requires native Ubuntu 24.04 or Windows 2022')
     label = (host_platform.replace('.04', '') + ('-arm' if arch == 'arm64' else '') + '-sf'
@@ -101,6 +101,8 @@ def host_image(provider, host_platform, arch):
     native = host_spec(host_platform, arch)['image']
     if provider == 'github':
         return native
+    if provider == 'namespace' and host_platform == 'windows-2022':
+        return 'nscloud-windows-2022-amd64-8x16'
     if provider == 'namespace' and host_platform == 'ubuntu-24.04':
         cpu = 'amd64' if arch == 'x64' else 'arm64'
         return f'nscloud-ubuntu-24.04-{cpu}-8x16'
@@ -143,7 +145,8 @@ def start_runner(directory, jit, env, log):
     # normal hosted-runner permissions for checkouts and generated packages.
     arguments = ['--jitconfig', jit] if jit is not None else ['--once']
     if os.name == 'nt':
-        return subprocess.Popen(['cmd.exe', '/d', '/c', 'run.cmd', *arguments],
+        # Invoke the listener directly so cmd.exe cannot truncate a long JIT configuration.
+        return subprocess.Popen([str(directory / 'bin' / 'Runner.Listener.exe'), 'run', *arguments],
                                 cwd=directory, env=env, stdout=log, stderr=log,
                                 creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     return subprocess.Popen(['./run.sh', *arguments], cwd=directory, env=env,

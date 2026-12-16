@@ -13,6 +13,12 @@ class RunnerImages(unittest.TestCase):
         jobs = matrix('runner-pool-test', 1, 1, 'ubuntu-24.04', 'namespace')['include']
         self.assertEqual([j['os'] for j in jobs], [f'nscloud-ubuntu-24.04-{cpu}-8x16' for cpu in ('amd64', 'arm64')])
 
+    def test_namespace_windows_2022(self):
+        jobs = matrix('runner-pool-test', 10, 0, 'windows-2022', 'namespace')['include']
+        self.assertEqual([j['os'] for j in jobs], ['nscloud-windows-2022-amd64-8x16'] * 10)
+        with self.assertRaises(ValueError):
+            matrix('runner-pool-test', 0, 1, 'windows-2022', 'namespace')
+
     def test_no_cross_platform_fallback(self):
         with self.assertRaises(ValueError):
             matrix('runner-pool-test', 1, 0, 'macos-15', 'blacksmith')
