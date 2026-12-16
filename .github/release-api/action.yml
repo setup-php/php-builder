@@ -1,0 +1,18 @@
+name: Select release API credentials
+description: Prefer a scoped installation token and check the REST budget before a transfer
+inputs:
+  primary:
+    required: true
+    description: Scoped GitHub App installation token
+  fallback:
+    required: false
+    description: Restricted environment fallback for exhausted REST quota
+  retry:
+    required: false
+    description: Fail unless the previous credential exhausted its quota
+outputs:
+  token:
+    description: Credential for this transfer
+runs:
+  using: node24
+  main: index.js
