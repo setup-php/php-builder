@@ -51,6 +51,21 @@ jobs:
         $ram = [math]::Round($machine.TotalPhysicalMemory / 1GB, 2)
         Write-Host "Windows Server $([Environment]::OSVersion.Version), $cpus vCPU, $ram GiB"
         if ($cpus -ne 8 -or $ram -lt 14) { throw 'Unexpected Namespace machine size' }
+    - name: Locate Windows PostgreSQL tools for PHP extension tests
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $service = Get-CimInstance Win32_Service | Where-Object Name -Match '^postgresql-x64-\d+$' |
+          Sort-Object { [int]($_.Name.Split('-')[-1]) } -Descending | Select-Object -First 1
+        if ($service -and $service.PathName -match '^\s*"?(.+?)[\\/]pg_ctl\.exe(?:"|\s|$)') {
+          $env:PGBIN = $Matches[1]
+        }
+        if (!$env:PGBIN -or !(Test-Path -LiteralPath (Join-Path $env:PGBIN 'psql.exe')) -or
+            !(Test-Path -LiteralPath (Join-Path $env:PGBIN 'createdb.exe'))) {
+          throw 'Missing PostgreSQL client tools on the Windows image'
+        }
+        "PGBIN=$env:PGBIN" >> $env:GITHUB_ENV
+        & (Join-Path $env:PGBIN 'psql.exe') --version
     - name: Prepare Linux service isolation
       if: runner.os == 'Linux'
       shell: bash

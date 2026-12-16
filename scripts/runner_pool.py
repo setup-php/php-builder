@@ -136,7 +136,7 @@ def child_environment(parent):
                'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432',
                'PROGRAMDATA', 'ALLUSERSPROFILE', 'USERNAME', 'USERDOMAIN',
                'HOMEDRIVE', 'HOMEPATH', 'OS', 'PROCESSOR_ARCHITECTURE',
-               'NUMBER_OF_PROCESSORS', 'CHOCOLATEYINSTALL')
+               'NUMBER_OF_PROCESSORS', 'CHOCOLATEYINSTALL', 'PGBIN')
     return {key: value for key, value in parent.items() if key.upper() in allowed}
 
 

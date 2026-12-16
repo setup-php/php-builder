@@ -1,5 +1,5 @@
 import unittest
-from runner_pool import matrix
+from runner_pool import matrix, child_environment
 
 
 class RunnerImages(unittest.TestCase):
@@ -18,6 +18,12 @@ class RunnerImages(unittest.TestCase):
         self.assertEqual([j['os'] for j in jobs], ['nscloud-windows-2022-amd64-8x16'] * 10)
         with self.assertRaises(ValueError):
             matrix('runner-pool-test', 0, 1, 'windows-2022', 'namespace')
+
+    def test_only_windows_tool_path_is_forwarded(self):
+        pg = r'C:\Program Files\PostgreSQL\14\bin'
+        env = child_environment({'PGBIN': pg, 'PGPASSWORD': 'fixture',
+                                 'GITHUB_TOKEN': 'fixture', 'RUNNER_JIT_CONFIG': 'fixture'})
+        self.assertEqual(env, {'PGBIN': pg})
 
     def test_no_cross_platform_fallback(self):
         with self.assertRaises(ValueError):
